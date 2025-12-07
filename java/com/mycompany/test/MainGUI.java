@@ -6,6 +6,7 @@ package com.mycompany.test;
 
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JOptionPane;
 
 
 /**
@@ -23,27 +24,31 @@ public class MainGUI extends javax.swing.JFrame {
     public MainGUI() {
         initComponents();
         manager = new AttendanceManager();
+        refreshSubjectComboBox();
+        refreshClassComboBox();
     }
     
     private void refreshSubjectComboBox() {
-    jComboBox1.removeAllItems(); // clear existing items
+    jComboBox1.removeAllItems();
     for (String subject : manager.listAllSubjects()) {
         jComboBox1.addItem(subject);
     }
 }
     
-    private void refreshClassComboBox(String subject) {
-    jComboBox2.removeAllItems(); // clear existing items
-    SubjectFolder folder = manager.getSubjectFolder(subject);
-    if (folder != null) {
-        for (String className : folder.listAllClasses()) {
-            jComboBox2.addItem(className);
+    private void refreshClassComboBox() {
+    String selectedSubjectName = (String) jComboBox1.getSelectedItem();
+    jComboBox2.removeAllItems();
+    if (selectedSubjectName != null) {
+        SubjectFolder folder = manager.getSubjectFolder(selectedSubjectName);
+        if (folder != null) {
+            for (String className : folder.listAllClasses()) {
+                jComboBox2.addItem(className);
+            }
         }
     }
 }
     
-    
-    
+      
 
     /**
      * This method is called from within the constructor to initialize the form.
@@ -220,14 +225,12 @@ public class MainGUI extends javax.swing.JFrame {
         tfID.setText("2022024296");
         jPanel5.add(tfID, new org.netbeans.lib.awtextra.AbsoluteConstraints(292, 64, 80, -1));
 
-        jComboBox1.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
         jComboBox1.addActionListener(this::jComboBox1ActionPerformed);
         jPanel5.add(jComboBox1, new org.netbeans.lib.awtextra.AbsoluteConstraints(6, 64, 149, -1));
 
         jLabel7.setText("Subject:");
         jPanel5.add(jLabel7, new org.netbeans.lib.awtextra.AbsoluteConstraints(6, 39, -1, -1));
 
-        jComboBox2.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
         jComboBox2.addActionListener(this::jComboBox2ActionPerformed);
         jPanel5.add(jComboBox2, new org.netbeans.lib.awtextra.AbsoluteConstraints(161, 64, 125, -1));
 
@@ -282,12 +285,10 @@ public class MainGUI extends javax.swing.JFrame {
 
         jLabel12.setText("Subject:");
 
-        jComboBox3.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
         jComboBox3.addActionListener(this::jComboBox3ActionPerformed);
 
         jLabel13.setText("Class:");
 
-        jComboBox4.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
         jComboBox4.addActionListener(this::jComboBox4ActionPerformed);
 
         javax.swing.GroupLayout jPanel6Layout = new javax.swing.GroupLayout(jPanel6);
@@ -435,52 +436,71 @@ public class MainGUI extends javax.swing.JFrame {
 
     private void saveBtnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_saveBtnActionPerformed
         // TODO add your handling code here:
-        String studentId = tfID.getText().trim();
-    String studentName = tfName.getText().trim();
-    String selectedSubjectName = (String) jComboBox1.getSelectedItem();
-    String selectedClassName = (String) jComboBox2.getSelectedItem();
+        String subjectName = tfSubject.getText().trim();
+        String className = tfClass.getText().trim();
+        boolean newSubjectAdded = false;
 
-    if (selectedSubjectName == null || selectedClassName == null) {
-        javax.swing.JOptionPane.showMessageDialog(this, "Please select a Subject and Class first!");
-        return;
-    }
-
-    if (studentId.isEmpty() || studentName.isEmpty()) {
-        javax.swing.JOptionPane.showMessageDialog(this, "Please enter Student ID and Name!");
-        return;
-    }
-
-    // Get the subject folder
-    SubjectFolder folder = manager.getSubjectFolder(selectedSubjectName);
-    if (folder != null) {
-        // Get the class sheet
-        ClassAttendanceSheet sheet = folder.getClassSheet(selectedClassName);
-        if (sheet != null) {
-            // Add student to the class
-            List<String> studentList = new ArrayList<>(sheet.getStudents().values().stream()
-                                                .map(r -> r.getStudentName())
-                                                .toList());
-            // Avoid duplicate student
-            if (!studentList.contains(studentName)) {
-                studentList.add(studentName);
-                folder.addClass(selectedClassName, studentList);  // re-create the sheet with updated students
-                javax.swing.JOptionPane.showMessageDialog(this, "Student added successfully!");
+        // --- ADD SUBJECT ---
+        if (!subjectName.isEmpty()) {
+            if (manager.createSubjectFolder(subjectName, subjectName)) {
+                System.out.println("Subject created: " + subjectName);
+                newSubjectAdded = true;
             } else {
-                javax.swing.JOptionPane.showMessageDialog(this, "Student already exists in this class!");
+                System.out.println("Subject already exists: " + subjectName);
             }
-        } else {
-            javax.swing.JOptionPane.showMessageDialog(this, "Class not found!");
         }
-    } else {
-        javax.swing.JOptionPane.showMessageDialog(this, "Subject not found!");
-    }
 
-    // Optionally, save all data to file
-    boolean ok = manager.saveAllData();
-    if (!ok) {
-        javax.swing.JOptionPane.showMessageDialog(this, "Some files failed to save.");
-    }
+        // --- ADD CLASS ---
+        if (!className.isEmpty()) {
+            SubjectFolder folder = manager.getSubjectFolder(subjectName);
+            if (folder != null && !folder.listAllClasses().contains(className)) {
+                folder.addClass(className, new ArrayList<>());
+                System.out.println("Class added: " + className + " in Subject: " + subjectName);
+            }
+        }
 
+        // --- ADD STUDENT ---
+        String studentID = tfID.getText().trim();
+        String studentName = tfName.getText().trim();
+        String selectedSubjectName = (String) jComboBox1.getSelectedItem();
+        String selectedClassName = (String) jComboBox2.getSelectedItem();
+
+        if (!studentID.isEmpty() && !studentName.isEmpty() &&
+            selectedSubjectName != null && selectedClassName != null) {
+
+            SubjectFolder folder = manager.getSubjectFolder(selectedSubjectName);
+            if (folder != null) {
+                ClassAttendanceSheet sheet = folder.getClassSheet(selectedClassName);
+                if (sheet != null) {
+                    if (!sheet.getStudents().containsKey(studentID)) {
+                        sheet.getStudents().put(studentID, new AttendanceRecord(studentID, studentName, sheet.getDate()));
+                        System.out.println("Student saved -> ID: " + studentID + ", Name: " + studentName
+                                           + ", Subject: " + selectedSubjectName + ", Class: " + selectedClassName);
+                    } else {
+                        System.out.println("Student ID already exists: " + studentID);
+                    }
+                } else {
+                    JOptionPane.showMessageDialog(this, "Class not found!");
+                }
+            } else {
+                JOptionPane.showMessageDialog(this, "Subject not found!");
+            }
+        }
+
+        // --- REFRESH COMBO BOXES ---
+        refreshSubjectComboBox();
+        if (newSubjectAdded) {
+            jComboBox1.setSelectedItem(subjectName);
+        }
+        refreshClassComboBox();
+
+        // --- SAVE ALL DATA ---
+        boolean ok = manager.saveAllData();
+        JOptionPane.showMessageDialog(this, ok ? "Saved all data!" : "Some files failed to save.");
+
+        // --- DEBUG: PRINT OVERVIEW ---
+        System.out.println("=== System Overview ===");
+        manager.displaySystemOverview();
     }//GEN-LAST:event_saveBtnActionPerformed
 
     private void studentIDActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_studentIDActionPerformed
@@ -493,40 +513,35 @@ public class MainGUI extends javax.swing.JFrame {
 
     private void jComboBox1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jComboBox1ActionPerformed
         // TODO add your handling code here:
-        String selectedValue = (String) jComboBox1.getSelectedItem(); // safer casting
-         if (selectedValue != null) {  // check for null to avoid exceptions
-        selectedSubject.setText(selectedValue); // show selected subject in textfield
-
-        // update the class combo box based on the selected subject
-        jComboBox2.removeAllItems();
-        SubjectFolder folder = manager.getSubjectFolder(selectedValue);
-        if (folder != null) {
-            for (String className : folder.listAllClasses()) {
-                jComboBox2.addItem(className);
-            }
-        }
+        String selectedValue = (String) jComboBox1.getSelectedItem();
+    if (selectedValue != null) {
+        selectedSubject.setText(selectedValue);
+        refreshClassComboBox(); // update class combo for this subject
     }
     }//GEN-LAST:event_jComboBox1ActionPerformed
 
     private void jComboBox2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jComboBox2ActionPerformed
         // TODO add your handling code here:
-        String selectedValue = jComboBox2.getSelectedItem().toString();
-        
-        selectedClass.setText(selectedValue);
+        Object selectedValue = jComboBox2.getSelectedItem();
+        if (selectedValue != null) {
+        selectedClass.setText(selectedValue.toString());
+        }       
     }//GEN-LAST:event_jComboBox2ActionPerformed
 
     private void jComboBox4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jComboBox4ActionPerformed
         // TODO add your handling code here:
-        String selectedValue = jComboBox4.getSelectedItem().toString();
-        
-        selectedClass1.setText(selectedValue);
+        Object selectedValue = jComboBox4.getSelectedItem();
+        if (selectedValue != null) {
+        selectedClass1.setText(selectedValue.toString());
+        }
     }//GEN-LAST:event_jComboBox4ActionPerformed
 
     private void jComboBox3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jComboBox3ActionPerformed
         // TODO add your handling code here:
-        String selectedValue = jComboBox3.getSelectedItem().toString();
-        
-        selectedSubject1.setText(selectedValue);
+        Object selectedValue = jComboBox3.getSelectedItem();
+        if (selectedValue != null) {
+        selectedSubject1.setText(selectedValue.toString());
+        }
     }//GEN-LAST:event_jComboBox3ActionPerformed
 
     private void tfClassActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_tfClassActionPerformed
